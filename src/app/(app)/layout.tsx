@@ -1,5 +1,8 @@
 import { AppShell } from '@/components/layout/app-shell'
+import { requireUser } from '@/features/auth/server'
 
-export default function ApplicationLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function ApplicationLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  await requireUser()
+
   return <AppShell>{children}</AppShell>
 }

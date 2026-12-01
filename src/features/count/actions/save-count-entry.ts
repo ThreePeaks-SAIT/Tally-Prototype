@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 
+import { getCurrentUser } from '@/features/auth/server'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 
 export interface SaveCountEntryResult {
@@ -10,6 +11,9 @@ export interface SaveCountEntryResult {
 }
 
 export async function saveCountEntry(itemId: string, quantity: number): Promise<SaveCountEntryResult> {
+  const user = await getCurrentUser()
+  if (!user) return { error: 'Your session has expired. Sign in and try again.' }
+
   if (!itemId || !Number.isFinite(quantity) || quantity < 0) {
     return { error: 'Enter a valid quantity before saving.' }
   }
@@ -52,6 +56,7 @@ export async function saveCountEntry(itemId: string, quantity: number): Promise<
       {
         session_id: sessionId,
         item_id: itemId,
+        counted_by: user.id,
         quantity,
         counted_at: new Date().toISOString(),
       },
