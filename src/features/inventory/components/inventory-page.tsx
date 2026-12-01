@@ -18,6 +18,11 @@ export const columns = [
       return <span>{details || "-"}</span>;
     },
   },
+   {
+    accessorKey: "item_number",
+    header: "Item Number",
+    cell: ({ getValue }: { getValue: () => string | number | null }) => getValue() ?? "-",
+  },
   {
     accessorKey: "vendor_name",
     header: "Vendor",
@@ -25,27 +30,94 @@ export const columns = [
   {
     accessorKey: "par_level",
     header: "Par",
-    cell: ({ getValue }: { getValue: () => number | null }) => getValue() ?? "-",
+    cell: ({ getValue }: { getValue: () => string | number | null }) => getValue() ?? "-",
   },
   {
     accessorKey: "current_quantity",
     header: "Current",
-    cell: ({ getValue }: { getValue: () => number | null }) => getValue() ?? "-",// Replaces null/undefined with a dash
+    cell: ({ getValue }: { getValue: () => string | number | null }) => getValue() ?? "-",
   },
   {
     accessorKey: "to_order",
     header: "To Order",
-    cell: ({ getValue }: { getValue: () => number | null }) => getValue() ?? "-", // Replaces null/undefined with a dash
+    cell: ({ getValue }: { getValue: () => string | number | null }) => getValue() ?? "-",
   },
   {
     accessorKey: "last_counted_at",
     header: "Last Count",
-    cell: ({ getValue }: { getValue: () => number | null }) => getValue() ?? "-",
+    cell: ({ row }: { row: { original: TableItem } }) => {
+      const { last_counted_at, current_quantity, par_level } = row.original;
+
+      // 1. Format date as "Today", "Yesterday", or "X days ago"
+      const formatRelativeDays = (dateStr: string | null) => {
+        if (!dateStr) return "-";
+
+        const countedDate = new Date(dateStr);
+        const now = new Date();
+
+        // Strip hours/minutes/seconds so we compare pure calendar days in local time
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const startOfCounted = new Date(
+          countedDate.getFullYear(),
+          countedDate.getMonth(),
+          countedDate.getDate()
+        );
+
+        const diffInMs = startOfToday.getTime() - startOfCounted.getTime();
+        const diffInDays = Math.round(diffInMs / (1000 * 60 * 60 * 24));
+
+        if (diffInDays <= 0) return "Today";
+        if (diffInDays === 1) return "Yesterday";
+        return `${diffInDays} days ago`;
+      };
+
+      const formattedDate = formatRelativeDays(last_counted_at);
+
+      // 2. Calculate stock status if both current_quantity and par_level exist
+      let statusBadge = null;
+
+      if (
+        current_quantity !== null &&
+        par_level !== null &&
+        par_level > 0
+      ) {
+        const ratio = (current_quantity / par_level) * 100;
+
+        if (ratio >= 50) {
+          statusBadge = (
+            <span className="inline-flex items-center rounded-md bg-green-400 px-2 py-0.5 text-xs font-semibold text-green-800">
+              Good
+            </span>
+          );
+        } else if (ratio > 20) {
+          statusBadge = (
+            <span className="inline-flex items-center rounded-md bg-yellow-200 px-2 py-0.5 text-xs font-semibold text-yellow-800">
+              Low
+            </span>
+          );
+        } else {
+          statusBadge = (
+            <span className="inline-flex items-center rounded-md bg-red-300 px-2 py-0.5 text-xs font-semibold text-red-800">
+              Critical
+            </span>
+          );
+        }
+      }
+
+      return (
+        <div className="flex items-center gap-2">
+          <span>{formattedDate}</span>
+          {statusBadge}
+        </div>
+      );
+    },
   },
+
 ];
 
 export interface TableItem {
   id: string;
+  item_number: string | null;
   description: string | null;
   pack_size: string | null;
   unit_size: string | null;
@@ -53,7 +125,7 @@ export interface TableItem {
   par_level: number | null;
   current_quantity: number | null;
   to_order: number | null;
-  last_counted_at: number | null; 
+  last_counted_at: string | null; 
 }
 
 interface PageProps {
@@ -112,6 +184,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
   .from("inventory_overview")
   .select(`
     item_id,
+    item_number,
     description,
     pack_size,
     unit_size,
@@ -119,42 +192,166 @@ export default async function InventoryPage({ searchParams }: PageProps) {
     par_level,
     current_quantity,
     to_order,
-    last_counted_at
+    last_counted_at,
+    stock_status
   `)
-  .order("description");
 
   if (selectedVendorId && !isMockSelected) {
     inventoryQuery = inventoryQuery.eq("vendor_id", selectedVendorId);
   }
 
+  let sortByMostRecent = currentFilter === "last_counted_at";
+
+  // Helper: converts "today", "yesterday", or a calendar date into exact UTC start/end timestamps for America/Edmonton
+  const getEdmontonDayRange = (input: string): { start: string; end: string } | null => {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Edmonton",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(now);
+
+    const year = Number(parts.find((p) => p.type === "year")?.value);
+    const month = Number(parts.find((p) => p.type === "month")?.value);
+    const day = Number(parts.find((p) => p.type === "day")?.value);
+
+    let targetYear = year;
+    let targetMonth = month;
+    let targetDay = day;
+
+    if (input === "today") {
+      // Uses today's Edmonton date as-is
+    } else if (input === "yesterday") {
+      const yesterday = new Date(Date.UTC(year, month - 1, day - 1));
+      targetYear = yesterday.getUTCFullYear();
+      targetMonth = yesterday.getUTCMonth() + 1;
+      targetDay = yesterday.getUTCDate();
+    } else if (input !== "all") {
+      // Supports typed dates like "Dec 1", "Nov 30", or "2026-12-01"
+      const withYear = /\d{4}/.test(input) ? input : `${input} ${year}`;
+      const parsed = Date.parse(withYear);
+      if (Number.isNaN(parsed)) return null;
+
+      const parsedDate = new Date(parsed);
+      targetYear = parsedDate.getFullYear();
+      targetMonth = parsedDate.getMonth() + 1;
+      targetDay = parsedDate.getDate();
+    } else {
+      return null;
+    }
+
+    // Determine exact UTC offset for America/Edmonton on that date (handles MST -07:00 vs MDT -06:00)
+    const probeUtc = new Date(Date.UTC(targetYear, targetMonth - 1, targetDay, 12, 0, 0));
+    const tzName =
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: "America/Edmonton",
+        timeZoneName: "shortOffset",
+      })
+        .formatToParts(probeUtc)
+        .find((p) => p.type === "timeZoneName")?.value ?? "GMT-7";
+
+    const offsetHours = Number(tzName.replace("GMT", "")) || -7;
+
+    const startMs =
+      Date.UTC(targetYear, targetMonth - 1, targetDay, 0, 0, 0, 0) -
+      offsetHours * 60 * 60 * 1000;
+    const endMs =
+      Date.UTC(targetYear, targetMonth - 1, targetDay, 23, 59, 59, 999) -
+      offsetHours * 60 * 60 * 1000;
+
+    return {
+      start: new Date(startMs).toISOString(),
+      end: new Date(endMs).toISOString(),
+    };
+  };
+
   if (searchQuery.trim() !== "") {
-  const formattedSearch = `%${searchQuery.trim()}%`;
-  
-  
-  const parsedNumericSearch = Number(searchQuery);
-  const isValidNumber = !Number.isNaN(parsedNumericSearch);
-  const safeNum = isValidNumber ? parsedNumericSearch : -1;
+    const rawQuery = searchQuery.trim();
+    const lowerQuery = rawQuery.toLowerCase();
+    const formattedSearch = `%${rawQuery}%`;
 
-  
-  const parsedDate = Date.parse(searchQuery.trim());
-  const isValidDate = !Number.isNaN(parsedDate);
-  
-  const safeDateString = isValidDate ? new Date(parsedDate).toISOString() : "1970-01-01T00:00:00Z";
+    const parsedNumericSearch = Number(rawQuery);
+    const isValidNumber = !Number.isNaN(parsedNumericSearch);
+    const safeNum = isValidNumber ? parsedNumericSearch : -1;
 
-  if (currentFilter === "description") {
-    inventoryQuery = inventoryQuery.ilike("description", formattedSearch);
-  } else if (currentFilter === "current_quantity") {
-    inventoryQuery = inventoryQuery.eq("current_quantity", safeNum);
-  } else if (currentFilter === "last_counted_at") {
-    
-    inventoryQuery = inventoryQuery.eq("last_counted_at", safeDateString);
-  } else {
-    
-    inventoryQuery = inventoryQuery.or(
-      `description.ilike.${formattedSearch},current_quantity.eq.${safeNum},last_counted_at.eq.${safeDateString}`
+    // 1. Check for stock status keywords ("good", "low", "critical")
+    const statusKeywords = ["good", "low", "critical"];
+    const matchedStatus = statusKeywords.find(
+      (s) => s.startsWith(lowerQuery) && lowerQuery.length >= 2
     );
+
+    // 2. Check for "all", "today", "yesterday", or a specific calendar date
+    const isShowAllKeyword = lowerQuery === "all";
+    const dateRange = getEdmontonDayRange(lowerQuery);
+
+    if (isShowAllKeyword || dateRange) {
+      sortByMostRecent = true;
+    }
+
+    if (currentFilter === "description") {
+      inventoryQuery = inventoryQuery.ilike("description", formattedSearch);
+    } else if (currentFilter === "item_number") {
+      inventoryQuery = inventoryQuery.ilike("item_number", formattedSearch);
+    } else if (currentFilter === "current_quantity") {
+      inventoryQuery = inventoryQuery.eq("current_quantity", safeNum);
+    } else if (currentFilter === "last_counted_at") {
+      if (isShowAllKeyword) {
+        // Do not filter rows out; show everything sorted newest -> oldest
+      } else if (matchedStatus) {
+        inventoryQuery = inventoryQuery.eq("stock_status", matchedStatus);
+      } else if (dateRange) {
+        inventoryQuery = inventoryQuery
+          .gte("last_counted_at", dateRange.start)
+          .lte("last_counted_at", dateRange.end);
+      } else {
+        // Unrecognized search under Last Count -> return 0 rows cleanly
+        inventoryQuery = inventoryQuery.eq("stock_status", "__no_match__");
+      }
+    } else {
+      // "Search All" mode
+      if (isShowAllKeyword) {
+        // Show everything sorted newest -> oldest
+      } else {
+        const orConditions = [
+          `description.ilike.${formattedSearch}`,
+          `item_number.ilike.${formattedSearch}`,
+        ];
+
+        if (isValidNumber) {
+          orConditions.push(`current_quantity.eq.${safeNum}`);
+        }
+        if (matchedStatus) {
+          orConditions.push(`stock_status.eq.${matchedStatus}`);
+        }
+        if (dateRange) {
+          orConditions.push(
+            `and(last_counted_at.gte.${dateRange.start},last_counted_at.lte.${dateRange.end})`
+          );
+        }
+
+        inventoryQuery = inventoryQuery.or(orConditions.join(","));
+      }
+    }
   }
-}
+
+  // Final sort order: most recent counts at the top when filtering/searching by Last Count, otherwise alphabetical
+  if (sortByMostRecent) {
+    inventoryQuery = inventoryQuery
+      .order("last_counted_at", { ascending: false, nullsFirst: false })
+      .order("description", { ascending: true });
+  } else {
+    inventoryQuery = inventoryQuery.order("description", { ascending: true });
+  }
+
+  // Apply final sort order: most recent counts at the top when searching/filtering by Last Count, otherwise alphabetical
+  if (sortByMostRecent) {
+    inventoryQuery = inventoryQuery
+      .order("last_counted_at", { ascending: false, nullsFirst: false })
+      .order("description", { ascending: true });
+  } else {
+    inventoryQuery = inventoryQuery.order("description", { ascending: true });
+  }
 
   type SupabaseItemResponse = QueryData<typeof inventoryQuery>;
 
@@ -184,6 +381,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
         return {
 
                 id: item.item_id,
+                item_number: item.item_number,
                 description: item.description,
                 pack_size: item.pack_size,
                 unit_size: item.unit_size,
@@ -191,7 +389,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
                 par_level: safeNumber(item.par_level),
                 current_quantity: safeNumber(item.current_quantity),
                 to_order: safeNumber(item.to_order),
-                last_counted_at: safeNumber(item.last_counted_at),
+                last_counted_at: item.last_counted_at ?? null,
         };
     });
 
@@ -295,7 +493,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
                         {col.cell ? (
                           col.cell({ 
                             row: { original: item }, 
-                             getValue: () => (item[col.accessorKey as keyof TableItem] ?? null) as (number | null)
+                             getValue: () => (item[col.accessorKey as keyof TableItem] ?? null) as (string | number | null)
                           })
                         ) : col.accessorKey === "vendor_name" ? (
                           // Keeps your clean custom styling block for the Vendor column wrapper
@@ -305,6 +503,8 @@ export default async function InventoryPage({ searchParams }: PageProps) {
                         ) : (
                           // 2. Fallback text rendering if no custom cell configuration exists
                           (item[col.accessorKey as keyof TableItem] ?? "-") as React.ReactNode
+                          
+                          
                         )}
                       </td>
                     );
