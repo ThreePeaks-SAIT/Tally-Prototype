@@ -4,16 +4,19 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTransition } from 'react'
 import {
+  BotMessageSquare,
   Boxes,
+  ClipboardList,
   FileText,
   LayoutDashboard,
   PackageCheck,
+  Settings,
   SquareCheckBig,
   Trash2,
 } from 'lucide-react'
 
 import { signOut } from '@/features/auth/actions/sign-out'
-import type { AuthenticatedUser } from '@/features/auth'
+import type { AuthenticatedUser, UserRole } from '@/features/auth'
 import { cn } from '@/lib/utils'
 
 interface AppShellProps {
@@ -21,13 +24,24 @@ interface AppShellProps {
   user: AuthenticatedUser
 }
 
-const navigation = [
+type NavigationItem = {
+  href: string
+  icon: typeof LayoutDashboard
+  label: string
+  available: boolean
+  roles?: UserRole[]
+}
+
+const navigation: NavigationItem[] = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', available: true },
   { href: '/inventory', icon: Boxes, label: 'Inventory', available: true },
   { href: '/count', icon: SquareCheckBig, label: 'Count', available: true },
   { href: '/waste', icon: Trash2, label: 'Waste', available: false },
   { href: '/orders', icon: PackageCheck, label: 'Orders', available: false },
   { href: '/invoices', icon: FileText, label: 'Invoices', available: false },
+  { href: '/ask-tally', icon: BotMessageSquare, label: 'Ask Tally', available: false, roles: ['owner'] },
+  { href: '/audit', icon: ClipboardList, label: 'Audit', available: false, roles: ['owner'] },
+  { href: '/settings', icon: Settings, label: 'Settings', available: false, roles: ['owner'] },
 ]
 
 export function AppShell({ children, user }: AppShellProps) {
@@ -51,7 +65,7 @@ export function AppShell({ children, user }: AppShellProps) {
 
         <nav aria-label="Primary navigation" className="overflow-x-auto p-3 md:flex-1 md:overflow-visible">
           <ul className="flex min-w-max gap-1 md:min-w-0 md:flex-col">
-            {navigation.map(({ available, href, icon: Icon, label }) => {
+            {navigation.filter(({ roles }) => !roles || roles.includes(user.role)).map(({ available, href, icon: Icon, label }) => {
               const active = pathname === href || pathname.startsWith(`${href}/`)
               const className = cn(
                 'flex h-11 items-center gap-3 rounded px-3 text-body-sm font-medium transition-colors',
