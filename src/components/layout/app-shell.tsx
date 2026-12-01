@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
+import { useTransition } from 'react'
 import {
   Boxes,
   FileText,
@@ -11,10 +12,13 @@ import {
   Trash2,
 } from 'lucide-react'
 
+import { signOut } from '@/features/auth/actions/sign-out'
+import type { AuthenticatedUser } from '@/features/auth'
 import { cn } from '@/lib/utils'
 
 interface AppShellProps {
   children: React.ReactNode
+  user: AuthenticatedUser
 }
 
 const navigation = [
@@ -26,8 +30,16 @@ const navigation = [
   { href: '/invoices', icon: FileText, label: 'Invoices', available: false },
 ]
 
-export function AppShell({ children }: AppShellProps) {
+export function AppShell({ children, user }: AppShellProps) {
   const pathname = usePathname()
+  const router = useRouter()
+  const [isSigningOut, startSignOut] = useTransition()
+  const initials = user.name
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
 
   return (
     <div className="min-h-screen bg-background md:grid md:grid-cols-[216px_minmax(0,1fr)]">
@@ -69,12 +81,28 @@ export function AppShell({ children }: AppShellProps) {
 
         <div className="hidden border-t border-border-soft p-4 md:block">
           <div className="flex items-center gap-3">
-            <div className="grid h-8 w-8 place-items-center rounded-full bg-primary text-caption font-bold text-primary-foreground">M</div>
-            <div>
-              <p className="text-body-sm font-semibold">Marcus · 7249</p>
-              <p className="text-caption text-foreground-muted">Cook</p>
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-caption font-bold text-primary-foreground">
+              {initials || 'T'}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-body-sm font-semibold">{user.name}</p>
+              <p className="text-caption capitalize text-foreground-muted">{user.role}</p>
             </div>
           </div>
+          <button
+            className="mt-3 w-full rounded border border-border px-3 py-2 text-caption font-semibold text-foreground-muted hover:bg-surface-muted hover:text-foreground disabled:opacity-50"
+            disabled={isSigningOut}
+            onClick={() => {
+              startSignOut(async () => {
+                await signOut()
+                router.replace('/login')
+                router.refresh()
+              })
+            }}
+            type="button"
+          >
+            {isSigningOut ? 'Signing out…' : 'Switch user'}
+          </button>
         </div>
       </aside>
 
