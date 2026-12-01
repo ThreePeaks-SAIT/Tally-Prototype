@@ -2,6 +2,7 @@ export const AUTH_SECURITY = {
   activationCodeLength: 8,
   activationCodeTtlSeconds: 10 * 60,
   deviceCookieTtlSeconds: 180 * 24 * 60 * 60,
+  devicePinMaxAttempts: 10,
   deviceTokenBytes: 32,
   pinHashRounds: 12,
   pinLength: 4,
