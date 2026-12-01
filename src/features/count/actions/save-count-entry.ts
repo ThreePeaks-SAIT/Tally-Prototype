@@ -61,5 +61,6 @@ export async function saveCountEntry(itemId: string, quantity: number): Promise<
   if (entryError) return { error: 'The count could not be saved. Please try again.' }
 
   revalidatePath('/count')
+  revalidatePath('/inventory')
   return { success: true }
 }
