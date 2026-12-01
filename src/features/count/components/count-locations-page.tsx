@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowRight, Boxes, CheckCircle2, CircleAlert, PackageOpen, Refrigerator, Snowflake } from 'lucide-react'
+import { ArrowRight, Boxes, CheckCircle2, PackageOpen, Refrigerator, Snowflake } from 'lucide-react'
 
 import type { CountLocationsPageData } from '../types'
 
@@ -64,7 +64,7 @@ function LocationCard({ countedItems, name, slug, totalItems }: CountLocationsPa
   )
 }
 
-export function CountLocationsPage({ locations, unassignedItemCount }: CountLocationsPageData) {
+export function CountLocationsPage({ locations }: CountLocationsPageData) {
   const totalItems = locations.reduce((sum, location) => sum + location.totalItems, 0)
   const countedItems = locations.reduce((sum, location) => sum + location.countedItems, 0)
 
@@ -95,16 +95,6 @@ export function CountLocationsPage({ locations, unassignedItemCount }: CountLoca
             <h2 className="mt-4 text-title-sm font-semibold">No storage locations available</h2>
             <p className="mt-2 text-body-sm text-foreground-muted">Add a storage location before starting a count.</p>
           </section>
-        )}
-
-        {unassignedItemCount > 0 && (
-          <aside className="mt-6 flex items-start gap-3 rounded-md border border-border bg-surface px-4 py-3 text-body-sm text-foreground-muted">
-            <CircleAlert aria-hidden="true" className="mt-0.5 shrink-0 text-foreground-subtle" size={18} />
-            <p>
-              <span className="font-semibold text-foreground">{unassignedItemCount} items need a storage location.</span>{' '}
-              They are not included in this location count yet.
-            </p>
-          </aside>
         )}
       </div>
     </main>

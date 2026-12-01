@@ -3,6 +3,29 @@ import { QueryData } from "@supabase/supabase-js";
 import Link from "next/link";
 import DynamicSearchBar from "./dynamic_search_bar";
 
+function formatLastCount(value: string | null) {
+  if (!value) return "-";
+
+  const countedAt = new Date(value);
+  if (Number.isNaN(countedAt.getTime())) return "-";
+
+  const now = new Date();
+  const countedDay = Date.UTC(countedAt.getUTCFullYear(), countedAt.getUTCMonth(), countedAt.getUTCDate());
+  const currentDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const daysAgo = Math.floor((currentDay - countedDay) / 86_400_000);
+
+  if (daysAgo === 0) return "Today";
+  if (daysAgo === 1) return "Yesterday";
+  if (daysAgo > 1 && daysAgo < 7) return `${daysAgo} days ago`;
+
+  return new Intl.DateTimeFormat("en-CA", {
+    day: "numeric",
+    month: "short",
+    year: countedAt.getUTCFullYear() === now.getUTCFullYear() ? undefined : "numeric",
+    timeZone: "UTC",
+  }).format(countedAt);
+}
+
 export const columns = [
   {
     id: "item_details", // Required when using a custom cell instead of a direct accessorKey
@@ -40,7 +63,7 @@ export const columns = [
   {
     accessorKey: "last_counted_at",
     header: "Last Count",
-    cell: ({ getValue }: { getValue: () => number | null }) => getValue() ?? "-",
+    cell: ({ row }: { row: { original: TableItem } }) => formatLastCount(row.original.last_counted_at),
   },
 ];
 
@@ -53,7 +76,7 @@ export interface TableItem {
   par_level: number | null;
   current_quantity: number | null;
   to_order: number | null;
-  last_counted_at: number | null; 
+  last_counted_at: string | null;
 }
 
 interface PageProps {
@@ -191,7 +214,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
                 par_level: safeNumber(item.par_level),
                 current_quantity: safeNumber(item.current_quantity),
                 to_order: safeNumber(item.to_order),
-                last_counted_at: safeNumber(item.last_counted_at),
+                last_counted_at: item.last_counted_at ?? null,
         };
     });
 

@@ -74,14 +74,16 @@ export function CountWorkspace({ items, initialCountedItemIds, location }: Count
   const [activeMatchIndex, setActiveMatchIndex] = useState(0)
   const [quantity, setQuantity] = useState('')
   const [message, setMessage] = useState<string | null>(null)
-  const [isPaused, setIsPaused] = useState(false)
   const [isPending, startTransition] = useTransition()
   const listboxId = useId()
 
   const matches = useMemo(() => findMatchingItems(items, query), [items, query])
   const activeMatch = matches[activeMatchIndex] ?? matches[0]
-  const quantityValue = Number.parseFloat(quantity)
-  const isQuantityValid = Number.isFinite(quantityValue) && quantityValue >= 0
+  const normalizedQuantity = quantity.trim()
+  const quantityValue = Number(normalizedQuantity)
+  const isQuantityValid = /^(?:\d+|\d*\.\d+)$/.test(normalizedQuantity)
+    && Number.isFinite(quantityValue)
+    && quantityValue >= 0
   const toOrder = selectedItem?.parLevel !== null && selectedItem?.parLevel !== undefined && isQuantityValid
     ? Math.max(selectedItem.parLevel - quantityValue, 0)
     : null
@@ -106,6 +108,7 @@ export function CountWorkspace({ items, initialCountedItemIds, location }: Count
   })
 
   const selectItem = (item: CountItem) => {
+    if (itemSpeech.isListening) itemSpeech.stop()
     setSelectedItem(item)
     setQuery('')
     setIsAutocompleteOpen(false)
@@ -233,13 +236,6 @@ export function CountWorkspace({ items, initialCountedItemIds, location }: Count
               <div className="h-full bg-primary transition-[width]" style={{ width: `${progress}%` }} />
             </div>
           </div>
-          <button
-            className="h-9 rounded border border-border bg-surface px-4 text-body-sm font-semibold hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            onClick={() => setIsPaused((value) => !value)}
-            type="button"
-          >
-            {isPaused ? 'Resume' : 'Pause'}
-          </button>
         </div>
       </header>
 
@@ -256,7 +252,6 @@ export function CountWorkspace({ items, initialCountedItemIds, location }: Count
             aria-expanded={isAutocompleteOpen && Boolean(query)}
             autoComplete="off"
             className="h-12 w-full rounded-md border border-primary bg-surface pl-12 pr-14 text-body outline-none placeholder:text-foreground-subtle focus:ring-2 focus:ring-primary/25"
-            disabled={isPaused}
             id="item-search"
             onChange={(event) => {
               setQuery(event.target.value)
@@ -275,7 +270,7 @@ export function CountWorkspace({ items, initialCountedItemIds, location }: Count
             aria-label={itemSpeech.isListening ? 'Stop listening for item name' : 'Speak item name'}
             aria-pressed={itemSpeech.isListening}
             className={`absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 ${itemSpeech.isListening ? 'ring-4 ring-primary/20' : ''}`}
-            disabled={isPaused || !itemSpeech.isSupported || quantitySpeech.isListening}
+            disabled={!itemSpeech.isSupported || quantitySpeech.isListening}
             onClick={itemSpeech.isListening ? itemSpeech.stop : itemSpeech.start}
             type="button"
           >
@@ -288,7 +283,6 @@ export function CountWorkspace({ items, initialCountedItemIds, location }: Count
             <ul
               className="absolute z-20 mt-2 max-h-64 w-full overflow-auto rounded-md border border-border bg-surface p-1 shadow-elevated"
               id={listboxId}
-              onMouseDown={(event) => event.preventDefault()}
               role="listbox"
             >
               {matches.map((item) => (
@@ -299,6 +293,10 @@ export function CountWorkspace({ items, initialCountedItemIds, location }: Count
                     id={`${listboxId}-${item.id}`}
                     onClick={() => selectItem(item)}
                     onMouseEnter={() => setActiveMatchIndex(matches.indexOf(item))}
+                    onPointerDown={(event) => {
+                      event.preventDefault()
+                      selectItem(item)
+                    }}
                     role="option"
                     tabIndex={-1}
                     type="button"
@@ -350,29 +348,28 @@ export function CountWorkspace({ items, initialCountedItemIds, location }: Count
 
           <div className="pt-5">
             <label className="font-mono text-micro font-medium uppercase tracking-widest" htmlFor="quantity">
-              How many cases on hand?
+              How many are on hand?
             </label>
             <div className="relative mt-2">
               <input
                 className="h-24 w-full rounded-md border border-primary bg-surface px-16 text-center font-mono text-[3rem] leading-none tabular-nums outline-none placeholder:text-foreground-subtle focus:ring-2 focus:ring-primary/25"
-                disabled={isPaused || isPending}
                 id="quantity"
                 inputMode="decimal"
-                min="0"
+                pattern="[0-9]*[.]?[0-9]*"
                 onChange={(event) => {
                   setQuantity(event.target.value)
                   setMessage(null)
                   quantitySpeech.reset()
                 }}
                 placeholder="0"
-                type="number"
+                type="text"
                 value={quantity}
               />
               <button
                 aria-label={quantitySpeech.isListening ? 'Stop listening for quantity' : 'Speak quantity'}
                 aria-pressed={quantitySpeech.isListening}
                 className={`absolute right-4 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 ${quantitySpeech.isListening ? 'ring-4 ring-primary/20' : ''}`}
-                disabled={isPaused || isPending || !quantitySpeech.isSupported || itemSpeech.isListening}
+                disabled={isPending || !quantitySpeech.isSupported || itemSpeech.isListening}
                 onClick={quantitySpeech.isListening ? quantitySpeech.stop : quantitySpeech.start}
                 type="button"
               >
@@ -401,7 +398,7 @@ export function CountWorkspace({ items, initialCountedItemIds, location }: Count
             {toOrder !== null
               ? `Will add ${toOrder} cases to ${selectedItem.vendorName} order (par ${selectedItem.parLevel} − current ${quantityValue})`
               : selectedItem.parLevel === null
-                ? 'Par level is not set. The current count will still be saved.'
+                ? 'Saving will update the current quantity in Inventory.'
                 : 'Enter the current quantity to calculate the order amount.'}
           </div>
 
@@ -414,7 +411,7 @@ export function CountWorkspace({ items, initialCountedItemIds, location }: Count
           <div className="mt-4 grid grid-cols-2 gap-3">
             <button
               className="h-11 rounded border border-border bg-surface text-body-sm font-semibold hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
-              disabled={isPaused || isPending}
+              disabled={isPending}
               onClick={() => selectNextItem()}
               type="button"
             >
@@ -422,7 +419,7 @@ export function CountWorkspace({ items, initialCountedItemIds, location }: Count
             </button>
             <button
               className="flex h-11 items-center justify-center gap-2 rounded bg-foreground px-4 text-body-sm font-semibold text-primary-foreground hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={isPaused || isPending || !isQuantityValid}
+              disabled={isPending || !isQuantityValid}
               onClick={handleSave}
               type="button"
             >
