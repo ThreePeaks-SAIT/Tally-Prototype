@@ -41,7 +41,7 @@ const navigation: NavigationItem[] = [
   { href: '/invoices', icon: FileText, label: 'Invoices', available: false },
   { href: '/ask-tally', icon: BotMessageSquare, label: 'Ask Tally', available: false, roles: ['owner'] },
   { href: '/audit', icon: ClipboardList, label: 'Audit', available: false, roles: ['owner'] },
-  { href: '/settings', icon: Settings, label: 'Settings', available: false, roles: ['owner'] },
+  { href: '/settings/access', icon: Settings, label: 'Settings', available: true, roles: ['owner'] },
 ]
 
 export function AppShell({ children, user }: AppShellProps) {

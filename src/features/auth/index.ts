@@ -1,4 +1,5 @@
+export { AccessSettingsPage } from './components/access-settings-page'
 export { DeviceActivationPage } from './components/device-activation-page'
 export { LoginPage } from './components/login-page'
 export { deviceActivationSchema, pinSchema } from './schemas'
-export type { AuthActionResult, AuthenticatedUser, AuthorizedDevice, UserRole } from './types'
+export type { AccessSettingsData, AuthActionResult, AuthenticatedUser, AuthorizedDevice, UserRole } from './types'
