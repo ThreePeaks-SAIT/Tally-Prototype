@@ -70,24 +70,19 @@ export async function resetStaffPin(input: unknown): Promise<GeneratedCredential
     const supabase = createServerSupabaseClient()
     const { pin, pinLookupHash } = await createUniquePin(supabase)
     const pinHash = await hashPin(pin)
-    const { data: staff, error } = await supabase
-      .from('staff_members')
-      .update({
-        failed_attempts: 0,
-        locked_until: null,
-        pin_hash: pinHash,
-        pin_lookup_hash: pinLookupHash,
-      })
-      .eq('id', parsedId.data)
-      .select('id')
-      .single()
+    const { data: sessionsRevoked, error } = await supabase.rpc('reset_staff_pin', {
+      p_pin_hash: pinHash,
+      p_pin_lookup_hash: pinLookupHash,
+      p_staff_id: parsedId.data,
+    })
 
     if (error) throw error
 
     await supabase.from('auth_events').insert({
       actor_staff_id: owner.id,
       event_type: 'staff_pin_reset',
-      target_staff_id: staff.id,
+      metadata: { sessions_revoked: Number(sessionsRevoked) },
+      target_staff_id: parsedId.data,
     })
 
     return { success: true, credential: pin }

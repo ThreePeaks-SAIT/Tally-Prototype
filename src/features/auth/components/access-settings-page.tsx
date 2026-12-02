@@ -16,6 +16,9 @@ import {
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 
+import { SettingsNav } from '@/components/layout/settings-nav'
+import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
+
 import {
   createStaffMember,
   generateDeviceActivationCode,
@@ -31,6 +34,15 @@ type CredentialNotice = {
   value: string
   description: string
   expiresAt?: string
+}
+
+type ConfirmationRequest = {
+  action: () => Promise<void>
+  actionKey: string
+  confirmLabel: string
+  description: string
+  title: string
+  tone?: 'default' | 'danger'
 }
 
 function formatDate(value: string | null) {
@@ -79,6 +91,7 @@ export function AccessSettingsPage({ data }: { data: AccessSettingsData }) {
   const [error, setError] = useState<string | null>(null)
   const [pendingAction, setPendingAction] = useState<string | null>(null)
   const [notice, setNotice] = useState<CredentialNotice | null>(null)
+  const [confirmation, setConfirmation] = useState<ConfirmationRequest | null>(null)
   const [isPending, startTransition] = useTransition()
 
   const runAction = (key: string, action: () => Promise<void>) => {
@@ -98,20 +111,13 @@ export function AccessSettingsPage({ data }: { data: AccessSettingsData }) {
       <div className="mx-auto max-w-6xl">
         <header className="border-b border-border pb-5">
           <p className="font-mono text-micro font-bold uppercase tracking-[0.16em] text-primary">Owner settings</p>
-          <h1 className="mt-1 text-display-sm font-bold tracking-tight text-foreground">Team & access</h1>
+          <h1 className="mt-1 text-page-title font-bold tracking-tight text-foreground">Team & access</h1>
           <p className="mt-2 max-w-2xl text-body text-foreground-muted">
             Manage staff PINs and control which kitchen devices can access Tally.
           </p>
         </header>
 
-        <nav aria-label="Settings sections" className="mt-5 flex gap-2 border-b border-border">
-          <span aria-current="page" className="border-b-2 border-primary px-3 py-3 text-body-sm font-semibold text-primary">
-            Team & access
-          </span>
-          <span className="px-3 py-3 text-body-sm font-medium text-foreground-subtle" title="Planned next">
-            Inventory setup
-          </span>
-        </nav>
+        <SettingsNav active="access" />
 
         <div className="mt-6 space-y-6">
           {notice && <CredentialPanel notice={notice} onClose={() => setNotice(null)} />}
@@ -196,19 +202,26 @@ export function AccessSettingsPage({ data }: { data: AccessSettingsData }) {
                         className="inline-flex h-9 items-center gap-2 rounded border border-border px-3 text-caption font-semibold hover:bg-surface-muted disabled:opacity-50"
                         disabled={isPending}
                         onClick={() => {
-                          if (!window.confirm(`Generate a new PIN for ${member.name}? Their current PIN will stop working.`)) return
-                          runAction(`reset-${member.id}`, async () => {
-                            const result = await resetStaffPin(member.id)
-                            if (!result.success) {
-                              setError(result.error)
-                              return
-                            }
-                            setNotice({
-                              description: 'Their previous PIN no longer works. Share this new PIN privately.',
-                              eyebrow: 'PIN reset',
-                              title: `${member.name}'s new PIN`,
-                              value: result.credential,
-                            })
+                          setConfirmation({
+                            action: async () => {
+                              const result = await resetStaffPin(member.id)
+                              if (!result.success) {
+                                setError(result.error)
+                                return
+                              }
+                              setNotice({
+                                description: 'Their previous PIN and open sessions no longer work. Share this new PIN privately.',
+                                eyebrow: 'PIN reset',
+                                title: `${member.name}'s new PIN`,
+                                value: result.credential,
+                              })
+                            },
+                            actionKey: `reset-${member.id}`,
+                            confirmLabel: 'Generate new PIN',
+                            description: member.role === 'owner'
+                              ? 'The current PIN will stop working and all sessions for this owner will be signed out. The new PIN will be shown only once.'
+                              : 'The current PIN will stop working and all open sessions for this person will be signed out. The new PIN will be shown only once.',
+                            title: `Reset PIN for ${member.name}?`,
                           })
                         }}
                         type="button"
@@ -216,26 +229,34 @@ export function AccessSettingsPage({ data }: { data: AccessSettingsData }) {
                         {pendingAction === `reset-${member.id}` ? <LoaderCircle aria-hidden="true" className="animate-spin" size={15} /> : <RotateCcw aria-hidden="true" size={15} />}
                         Reset PIN
                       </button>
-                      <button
+                      {member.role !== 'owner' && <button
                         className="inline-flex h-9 items-center gap-2 rounded border border-border px-3 text-caption font-semibold hover:bg-surface-muted disabled:opacity-50"
                         disabled={isPending}
                         onClick={() => {
-                          const verb = member.active ? 'Deactivate' : 'Activate'
-                          if (!window.confirm(`${verb} ${member.name}?`)) return
-                          runAction(`active-${member.id}`, async () => {
-                            const result = await setStaffActive({ active: !member.active, staffId: member.id })
-                            if (!result.success) {
-                              setError(result.error)
-                              return
-                            }
-                            router.refresh()
+                          const activating = !member.active
+                          setConfirmation({
+                            action: async () => {
+                              const result = await setStaffActive({ active: activating, staffId: member.id })
+                              if (!result.success) {
+                                setError(result.error)
+                                return
+                              }
+                              router.refresh()
+                            },
+                            actionKey: `active-${member.id}`,
+                            confirmLabel: activating ? 'Activate person' : 'Deactivate person',
+                            description: activating
+                              ? `${member.name} will be able to sign in with their assigned PIN again.`
+                              : `${member.name} will be signed out everywhere and will no longer be able to access Tally.`,
+                            title: `${activating ? 'Activate' : 'Deactivate'} ${member.name}?`,
+                            tone: activating ? 'default' : 'danger',
                           })
                         }}
                         type="button"
                       >
                         {pendingAction === `active-${member.id}` ? <LoaderCircle aria-hidden="true" className="animate-spin" size={15} /> : member.active ? <UserRoundX aria-hidden="true" size={15} /> : <UserRoundCheck aria-hidden="true" size={15} />}
                         {member.active ? 'Deactivate' : 'Activate'}
-                      </button>
+                      </button>}
                     </div>
                   </div>
                 )
@@ -298,23 +319,31 @@ export function AccessSettingsPage({ data }: { data: AccessSettingsData }) {
                     <p className="mt-1 text-caption text-foreground-muted">
                       Authorized {formatDate(device.authorizedAt)} · Last seen {formatDate(device.lastSeenAt)}
                     </p>
+                    {device.isCurrent && (
+                      <p className="mt-1 text-caption text-foreground-subtle">Revoke this device from another authorized device.</p>
+                    )}
                   </div>
-                  {device.status === 'active' && (
+                  {device.status === 'active' && !device.isCurrent && (
                     <button
                       className="h-9 rounded border border-danger/40 px-3 text-caption font-semibold text-danger hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-40"
-                      disabled={isPending || device.isCurrent}
+                      disabled={isPending}
                       onClick={() => {
-                        if (!window.confirm(`Revoke access for ${device.displayName}?`)) return
-                        runAction(`revoke-${device.id}`, async () => {
-                          const result = await revokeDevice(device.id)
-                          if (!result.success) {
-                            setError(result.error)
-                            return
-                          }
-                          router.refresh()
+                        setConfirmation({
+                          action: async () => {
+                            const result = await revokeDevice(device.id)
+                            if (!result.success) {
+                              setError(result.error)
+                              return
+                            }
+                            router.refresh()
+                          },
+                          actionKey: `revoke-${device.id}`,
+                          confirmLabel: 'Revoke device',
+                          description: `${device.displayName} will immediately lose access to Tally and must be authorized again before anyone can sign in on it.`,
+                          title: `Revoke ${device.displayName}?`,
+                          tone: 'danger',
                         })
                       }}
-                      title={device.isCurrent ? 'The current device cannot be revoked here.' : undefined}
                       type="button"
                     >
                       {pendingAction === `revoke-${device.id}` ? 'Revoking...' : 'Revoke'}
@@ -326,6 +355,22 @@ export function AccessSettingsPage({ data }: { data: AccessSettingsData }) {
           </section>
         </div>
       </div>
+      <ConfirmationDialog
+        confirmLabel={confirmation?.confirmLabel ?? 'Confirm'}
+        description={confirmation?.description ?? ''}
+        isPending={isPending}
+        onClose={() => setConfirmation(null)}
+        onConfirm={() => {
+          if (!confirmation) return
+          runAction(confirmation.actionKey, async () => {
+            await confirmation.action()
+            setConfirmation(null)
+          })
+        }}
+        open={confirmation !== null}
+        title={confirmation?.title ?? ''}
+        tone={confirmation?.tone}
+      />
     </main>
   )
 }
