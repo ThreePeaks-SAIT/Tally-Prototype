@@ -46,7 +46,7 @@ export function DeviceActivationPage() {
           }}
         >
           <div>
-            <label className="text-body-sm font-semibold" htmlFor="device-name">Device name</label>
+            <label className="text-body-sm font-semibold" htmlFor="device-name">Device label</label>
             <div className="relative mt-2">
               <Laptop aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-foreground-subtle" size={18} />
               <input
@@ -60,6 +60,7 @@ export function DeviceActivationPage() {
                 value={displayName}
               />
             </div>
+            <p className="mt-2 text-caption text-foreground-muted">Name this shared device, not the person using it.</p>
           </div>
 
           <div>

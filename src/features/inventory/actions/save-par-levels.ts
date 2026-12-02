@@ -45,10 +45,28 @@ export async function saveParLevels(input: unknown): Promise<SaveParLevelsResult
 
     if (updateError) throw updateError
 
+    const { data: savedItems, error: verificationError } = await supabase
+      .from('items')
+      .select('id, par_level')
+      .in('id', itemIds)
+
+    if (verificationError) throw verificationError
+    if (savedItems.length !== new Set(itemIds).size) {
+      throw new Error('The saved PAR levels could not be verified.')
+    }
+
     revalidatePath('/settings/inventory')
     revalidatePath('/inventory')
     revalidatePath('/count')
-    return { success: true, updatedCount: Number(updatedCount) }
+    revalidatePath('/count/[location]', 'page')
+    return {
+      success: true,
+      savedParLevels: savedItems.map((item) => ({
+        itemId: item.id,
+        parLevel: item.par_level === null ? null : Number(item.par_level),
+      })),
+      updatedCount: Number(updatedCount),
+    }
   } catch (error) {
     return {
       success: false,

@@ -18,6 +18,11 @@ function normalize(value: string) {
   return value.trim().toLocaleLowerCase()
 }
 
+function formatCountDate(value: string | null) {
+  if (!value) return null
+  return new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium' }).format(new Date(value))
+}
+
 export function InventoryParSettingsPage({ data }: { data: InventoryParSettingsData }) {
   const [values, setValues] = useState<ParValues>(() => createParValues(data))
   const [savedValues, setSavedValues] = useState<ParValues>(() => createParValues(data))
@@ -68,7 +73,12 @@ export function InventoryParSettingsPage({ data }: { data: InventoryParSettingsD
         return
       }
 
-      setSavedValues({ ...values })
+      const confirmedValues = { ...values }
+      result.savedParLevels.forEach((item) => {
+        confirmedValues[item.itemId] = item.parLevel?.toString() ?? ''
+      })
+      setValues(confirmedValues)
+      setSavedValues(confirmedValues)
       setMessage({
         type: 'success',
         text: `${result.updatedCount} PAR ${result.updatedCount === 1 ? 'level' : 'levels'} saved. Inventory and order quantities are now updated.`,
@@ -87,6 +97,7 @@ export function InventoryParSettingsPage({ data }: { data: InventoryParSettingsD
               <p className="mt-2 max-w-2xl text-body text-foreground-muted">
                 Set the target stock level for each item. Tally uses PAR minus the current count to calculate what needs ordering.
               </p>
+              <p className="mt-1 text-caption text-foreground-subtle">Enter whole units, or type a fraction such as 0.25 when needed.</p>
             </div>
             <div className="shrink-0 rounded-md border border-border bg-surface px-4 py-3 text-right">
               <p className="text-title-sm font-bold text-foreground">{missingParCount}</p>
@@ -172,8 +183,9 @@ export function InventoryParSettingsPage({ data }: { data: InventoryParSettingsD
                   </div>
 
                   <div>
-                    <p className="text-micro font-bold uppercase tracking-wide text-foreground-subtle">Current count</p>
+                    <p className="text-micro font-bold uppercase tracking-wide text-foreground-subtle">Last count</p>
                     <p className="mt-1 text-body-sm font-semibold text-foreground">{item.currentQuantity ?? 'Not counted'}</p>
+                    {item.lastCountedAt && <p className="text-caption text-foreground-subtle">{formatCountDate(item.lastCountedAt)}</p>}
                   </div>
 
                   <label>
@@ -188,7 +200,7 @@ export function InventoryParSettingsPage({ data }: { data: InventoryParSettingsD
                         setMessage(null)
                       }}
                       placeholder="Not set"
-                      step="0.001"
+                      step="1"
                       type="number"
                       value={values[item.id]}
                     />

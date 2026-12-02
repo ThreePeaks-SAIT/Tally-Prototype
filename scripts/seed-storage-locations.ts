@@ -66,7 +66,7 @@ function requiredEnvironmentVariable(name: string) {
 function validateAssignments() {
   const seenItemNumbers = new Set<string>()
 
-  for (const [slug, itemNumbers] of Object.entries(STORAGE_ASSIGNMENTS)) {
+  for (const itemNumbers of Object.values(STORAGE_ASSIGNMENTS)) {
     for (const itemNumber of itemNumbers) {
       if (seenItemNumbers.has(itemNumber)) {
         throw new Error(`Item ${itemNumber} is assigned to more than one storage location.`)

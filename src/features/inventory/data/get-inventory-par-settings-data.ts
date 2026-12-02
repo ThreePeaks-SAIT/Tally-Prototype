@@ -8,7 +8,7 @@ export async function getInventoryParSettingsData(): Promise<InventoryParSetting
   const supabase = createServerSupabaseClient()
   const { data, error } = await supabase
     .from('inventory_overview')
-    .select('item_id, description, pack_size, unit_size, vendor_name, storage_location_name, par_level, current_quantity')
+    .select('item_id, description, pack_size, unit_size, vendor_name, storage_location_name, par_level, current_quantity, last_counted_at')
     .order('description')
 
   if (error) throw error
@@ -17,6 +17,7 @@ export async function getInventoryParSettingsData(): Promise<InventoryParSetting
     currentQuantity: item.current_quantity === null ? null : Number(item.current_quantity),
     description: item.description,
     id: item.item_id,
+    lastCountedAt: item.last_counted_at,
     packSize: item.pack_size,
     parLevel: item.par_level === null ? null : Number(item.par_level),
     storageLocationName: item.storage_location_name,

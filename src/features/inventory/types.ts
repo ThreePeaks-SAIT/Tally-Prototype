@@ -7,6 +7,7 @@ export type InventoryParItem = {
   storageLocationName: string | null
   parLevel: number | null
   currentQuantity: number | null
+  lastCountedAt: string | null
 }
 
 export type InventoryParSettingsData = {
@@ -15,5 +16,5 @@ export type InventoryParSettingsData = {
 }
 
 export type SaveParLevelsResult =
-  | { success: true; updatedCount: number }
+  | { success: true; updatedCount: number; savedParLevels: Array<{ itemId: string; parLevel: number | null }> }
   | { success: false; error: string }
