@@ -15,12 +15,12 @@ export default function VendorCard({
 
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
 
-        <span className="min-w-0 flex-1 text-micro font-mono font-medium tracking-widest uppercase text-foreground-muted break-words">
+        <span className="min-w-0 flex-1 text-md font-mono font-medium tracking-widest uppercase text-foreground-muted break-words">
           {company}
         </span>
 
         <span
-          className={`inline-flex items-center justify-center gap-1.5 px-2 py-1 rounded-sm text-caption font-medium whitespace-nowrap shrink-0 ${
+          className={`inline-flex items-center justify-center gap-1.5 px-2 py-1 rounded-sm text-sm font-medium whitespace-nowrap shrink-0 ${
             statusType === "warning"
               ? "bg-warning-soft text-warning"
               : "bg-primary-soft text-primary"
@@ -34,11 +34,11 @@ export default function VendorCard({
         </span>
       </div>
 
-      <h3 className="text-body-sm font-semibold leading-5 tracking-tight text-foreground mb-1 break-words">
+      <h3 className="text-xl font-semibold leading-5 tracking-tight text-foreground mb-1 break-words">
         {title}
       </h3>
 
-      <p className="text-caption text-foreground-muted leading-4 break-words">
+      <p className="text-sm text-foreground-muted leading-4 break-words">
         {subtitle}
       </p>
 
