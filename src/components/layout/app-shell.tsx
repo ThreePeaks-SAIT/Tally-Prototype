@@ -37,7 +37,7 @@ const navigation: NavigationItem[] = [
   { href: '/inventory', icon: Boxes, label: 'Inventory', available: true },
   { href: '/count', icon: SquareCheckBig, label: 'Count', available: true },
   { href: '/waste', icon: Trash2, label: 'Waste', available: false },
-  { href: '/orders', icon: PackageCheck, label: 'Orders', available: false },
+  { href: '/orders', icon: PackageCheck, label: 'Orders', available: true },
   { href: '/invoices', icon: FileText, label: 'Invoices', available: false },
   { href: '/ask-tally', icon: BotMessageSquare, label: 'Ask Tally', available: false, roles: ['owner'] },
   { href: '/audit', icon: ClipboardList, label: 'Audit', available: false, roles: ['owner'] },

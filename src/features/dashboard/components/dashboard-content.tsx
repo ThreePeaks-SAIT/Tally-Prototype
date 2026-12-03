@@ -5,9 +5,9 @@ import DashboardCard from "./DashboardCard";
 import InfoBanner from "./InfoBanner";
 import ActivityTable from "./ActivityTable";
 import { orders, weekly, testActivities } from "../data/dataTypes";
+import StockWarning from "./StockWarning";
 
 export function DashboardContent() {
-
   const timeGreeting = getTimeGreeting();
   const localTime = getCurrentLocalTime();
 
@@ -23,7 +23,7 @@ export function DashboardContent() {
         <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-center">
           <div className="flex flex-col justify-center min-w-0">
             <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">
-              Good {timeGreeting}, Marcus
+              Good {timeGreeting}
             </h1>
 
             <p className="text-sm text-foreground-muted mt-1">
@@ -43,7 +43,7 @@ export function DashboardContent() {
       <main className="w-full max-w-screen-2xl mx-auto px-4 sm:px-6 py-5 space-y-5 min-w-0">
         <InfoBanner />
         <section>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 min-w-0">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 min-w-0">
             {orders.map((order) => (
               <VendorCard
                 key={order.id}
@@ -55,6 +55,10 @@ export function DashboardContent() {
               />
             ))}
           </div>
+        </section>
+
+        <section>
+            <StockWarning />
         </section>
 
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start min-w-0">
