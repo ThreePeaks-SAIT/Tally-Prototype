@@ -36,8 +36,7 @@ export default function LowInventoryCard({ items }: Props) {
 
           <tbody>
             {visibleItems.map((item) => {
-                const critical = item.current_quantity < (item.par_level / 5);
-                const level = critical ? "Critical" : "Low";
+                   
               return (
                 <tr
                   key={item.item_id}
@@ -56,8 +55,8 @@ export default function LowInventoryCard({ items }: Props) {
                   </td>
 
                   <td className="py-4 pl-4 text-center">
-                    <span className={critical ? "inline-flex items-center rounded-md bg-red-300 px-2 py-0.5 text-xs font-semibold text-red-800" : "inline-flex items-center rounded-md bg-yellow-200 px-2 py-0.5 text-xs font-semibold text-yellow-800"}>
-                        {level}
+                    <span className="inline-flex items-center rounded-md bg-red-300 px-2 py-0.5 text-xs font-semibold text-red-800">
+                        Critical
                     </span>
                   </td>
                 </tr>

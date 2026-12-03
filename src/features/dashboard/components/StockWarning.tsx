@@ -1,8 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import LowInventoryCard from "./LowInventoryCard";
 
-
-
 export default async function StockWarning() {
     const supabase = await createServerSupabaseClient();
     const { data: inventoryItems, error } = await supabase
@@ -19,9 +17,9 @@ export default async function StockWarning() {
     return <p className="py-4 px-4 text-center text-foreground text-xl">Failed to load inventory: {error.message}</p>;
 }
     
-    //filter out nulls, and items above par. Grab the first 5
+    //filter out nulls, and items above par
     const lowItems = inventoryItems?.filter(
-        (item) => item.current_quantity != null && item.par_level != null && item.current_quantity < (item.par_level / 2)
+        (item) => item.current_quantity != null && item.par_level != null && item.current_quantity < (item.par_level / 5)
     )
     
     return <LowInventoryCard items={lowItems} />
