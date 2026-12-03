@@ -72,32 +72,40 @@ export async function getCountPageData(locationSlug: string): Promise<CountPageD
   if (locationError) throw new Error(`Could not load storage location: ${locationError.message}`)
   if (!location) return null
 
-  const [{ data: items, error: itemsError }, sessionId] = await Promise.all([
+  const [{ data: items, error: itemsError }, { data: assignedItems, error: assignedItemsError }, sessionId] = await Promise.all([
     supabase
       .from('inventory_overview')
       .select('item_id, description, pack_size, unit_size, par_level, vendor_name')
       .eq('storage_location_id', location.id)
       .order('description'),
+    supabase
+      .from('inventory_overview')
+      .select('item_id')
+      .not('storage_location_id', 'is', null),
     getActiveSessionId(),
   ])
 
   if (itemsError) throw new Error(`Could not load count items: ${itemsError.message}`)
+  if (assignedItemsError) throw new Error(`Could not load assigned inventory items: ${assignedItemsError.message}`)
 
   let countedItemIds: string[] = []
-  if (sessionId && items.length > 0) {
+  let allCountedItemIds = new Set<string>()
+  if (sessionId && assignedItems.length > 0) {
     const { data: entries, error: entriesError } = await supabase
       .from('inventory_count_entries')
       .select('item_id')
       .eq('session_id', sessionId)
-      .in('item_id', items.map((item) => item.item_id))
+      .in('item_id', assignedItems.map((item) => item.item_id))
 
     if (entriesError) throw new Error(`Could not load count progress: ${entriesError.message}`)
-    countedItemIds = entries.map((entry) => entry.item_id)
+    allCountedItemIds = new Set(entries.map((entry) => entry.item_id))
+    countedItemIds = items.filter((item) => allCountedItemIds.has(item.item_id)).map((item) => item.item_id)
   }
 
   return {
     countedItemIds,
     location,
+    remainingItemCount: assignedItems.filter((item) => !allCountedItemIds.has(item.item_id)).length,
     items: items.map((item) => ({
       id: item.item_id,
       description: item.description,

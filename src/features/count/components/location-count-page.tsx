@@ -15,6 +15,7 @@ export async function LocationCountPage({ locationSlug }: LocationCountPageProps
   return (
     <CountWorkspace
       initialCountedItemIds={data.countedItemIds}
+      initialRemainingItemCount={data.remainingItemCount}
       items={data.items}
       location={data.location}
     />

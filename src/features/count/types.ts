@@ -22,6 +22,7 @@ export interface CountPageData {
   items: CountItem[]
   countedItemIds: string[]
   location: CountLocation
+  remainingItemCount: number
 }
 
 export interface CountLocationsPageData {

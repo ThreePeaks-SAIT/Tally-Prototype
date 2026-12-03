@@ -11,7 +11,8 @@
     "db:import:sysco": "tsx scripts/import-sysco-velocity.ts",
     "db:bootstrap:owner": "tsx scripts/bootstrap-owner.ts",
     "db:seed:storage-locations": "tsx scripts/seed-storage-locations.ts",
-    "auth:create-device-code": "tsx scripts/create-device-activation-code.ts"
+    "auth:create-device-code": "tsx scripts/create-device-activation-code.ts",
+    "demo:prepare-count": "tsx scripts/prepare-count-demo.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",

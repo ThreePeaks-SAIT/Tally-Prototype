@@ -1,11 +1,13 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useId, useMemo, useState, useTransition } from 'react'
 import { ArrowRight, AudioLines, CheckCircle2, ChevronLeft, Mic, PackageOpen, Search, Square, Star } from 'lucide-react'
 
 import { useSpeechRecognition } from '@/features/speech'
 
+import { completeCountSession } from '../actions/complete-count-session'
 import { saveCountEntry } from '../actions/save-count-entry'
 import { findMatchingItems, formatItemName } from '../lib/item-search'
 import { parseSpokenQuantity } from '../lib/parse-spoken-quantity'
@@ -13,6 +15,7 @@ import type { CountItem, CountLocation } from '../types'
 
 interface CountWorkspaceProps {
   initialCountedItemIds: string[]
+  initialRemainingItemCount: number
   items: CountItem[]
   location: CountLocation
 }
@@ -66,8 +69,10 @@ function getInitialItem(items: CountItem[], countedItemIds: Set<string>) {
     ?? items[0]
 }
 
-export function CountWorkspace({ items, initialCountedItemIds, location }: CountWorkspaceProps) {
+export function CountWorkspace({ items, initialCountedItemIds, initialRemainingItemCount, location }: CountWorkspaceProps) {
+  const router = useRouter()
   const [countedItemIds, setCountedItemIds] = useState(() => new Set(initialCountedItemIds))
+  const [remainingItemCount, setRemainingItemCount] = useState(initialRemainingItemCount)
   const [selectedItem, setSelectedItem] = useState<CountItem | undefined>(() => getInitialItem(items, countedItemIds))
   const [query, setQuery] = useState('')
   const [isAutocompleteOpen, setIsAutocompleteOpen] = useState(false)
@@ -160,10 +165,27 @@ export function CountWorkspace({ items, initialCountedItemIds, location }: Count
         return
       }
 
+      const wasAlreadyCounted = countedItemIds.has(selectedItem.id)
       const nextCountedItemIds = new Set(countedItemIds).add(selectedItem.id)
       setCountedItemIds(nextCountedItemIds)
-      setMessage(`${formatItemName(selectedItem.description)} saved.`)
+      if (!wasAlreadyCounted) setRemainingItemCount((current) => Math.max(current - 1, 0))
+      setMessage(null)
       selectNextItem(nextCountedItemIds)
+    })
+  }
+
+  const handleReviewDraft = () => {
+    setMessage(null)
+    startTransition(async () => {
+      const result = await completeCountSession()
+      if (!result.success) {
+        setMessage(result.error)
+        return
+      }
+
+      window.localStorage.setItem('order-quantities', JSON.stringify(result.draftQuantities))
+      router.push('/orders')
+      router.refresh()
     })
   }
 
@@ -191,24 +213,42 @@ export function CountWorkspace({ items, initialCountedItemIds, location }: Count
   const speechUnavailable = !itemSpeech.isSupported || !quantitySpeech.isSupported
 
   if (itemsLeft === 0) {
+    const countComplete = remainingItemCount === 0
+
     return (
       <main className="grid min-h-screen place-items-center bg-surface-muted px-4 py-10 sm:px-6">
         <section className="w-full max-w-lg rounded-lg border border-border bg-surface p-7 text-center shadow-elevated sm:p-8">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-success-soft text-success">
             <CheckCircle2 aria-hidden="true" size={28} />
           </div>
-          <p className="mt-5 font-mono text-micro font-medium uppercase tracking-widest text-success">Location complete</p>
-          <h1 className="mt-2 text-page-title font-semibold tracking-tight">{location.name} is counted</h1>
+          <h1 className="mt-5 text-page-title font-semibold tracking-tight">
+            {countComplete ? 'Inventory count complete' : `${location.name} is counted`}
+          </h1>
           <p className="mt-3 text-body text-foreground-muted">
-            All {items.length} items in this location have a current count.
+            {countComplete
+              ? 'Every assigned item has a current count. Review the calculated quantities before saving the order draft.'
+              : `All ${items.length} items in this location have a current count. ${remainingItemCount} items remain in other locations.`}
           </p>
-          <Link
-            className="mt-7 inline-flex h-11 items-center justify-center gap-2 rounded bg-primary px-5 text-body-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-            href="/count"
-          >
-            Choose another location
-            <ArrowRight aria-hidden="true" size={16} />
-          </Link>
+          {message && <p aria-live="polite" className="mt-4 text-body-sm text-danger" role="alert">{message}</p>}
+          {countComplete ? (
+            <button
+              className="mt-7 inline-flex h-11 items-center justify-center gap-2 rounded bg-primary px-5 text-body-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={isPending}
+              onClick={handleReviewDraft}
+              type="button"
+            >
+              {isPending ? 'Finalizing count...' : 'Review order draft'}
+              {!isPending && <ArrowRight aria-hidden="true" size={16} />}
+            </button>
+          ) : (
+            <Link
+              className="mt-7 inline-flex h-11 items-center justify-center gap-2 rounded bg-primary px-5 text-body-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              href="/count"
+            >
+              Choose another location
+              <ArrowRight aria-hidden="true" size={16} />
+            </Link>
+          )}
         </section>
       </main>
     )
