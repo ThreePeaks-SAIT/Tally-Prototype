@@ -1,4 +1,3 @@
-
 import { Activities } from "../data/dataTypes"
 
 type ActivityTableProps = {
